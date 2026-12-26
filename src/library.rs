@@ -24,8 +24,15 @@ pub const FILE_VERSION: u32 = 2;
 pub const SET_FILE_VERSION: u32 = 3;
 
 /// Папка библиотеки по умолчанию; `None` — у системы нет папки настроек.
+#[cfg(not(target_family = "wasm"))]
 pub fn default_dir() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join("vst_midi_curves").join("presets"))
+}
+
+/// The page's copy of the folder, which the host keeps.
+#[cfg(target_family = "wasm")]
+pub fn default_dir() -> Option<PathBuf> {
+    Some(crate::messages::FOLDER.into())
 }
 
 #[derive(Serialize, Deserialize)]
@@ -84,6 +91,9 @@ fn is_set_file(text: &str) -> bool {
     serde_json::from_str::<Probe>(text).is_ok_and(|p| p.set.is_some())
 }
 
+/// File systems take 255 bytes, with the extension.
+const NAME_MAX: usize = 235;
+
 /// Имя формы годится в имя файла: непустое, без разделителей пути, ведущей
 /// точки и символов, запрещённых в Windows.
 pub fn name_ok(name: &str) -> bool {
@@ -91,6 +101,7 @@ pub fn name_ok(name: &str) -> bool {
         && name.trim() == name
         && !name.starts_with('.')
         && !name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
+        && name.len() <= NAME_MAX
 }
 
 /// Встроенная форма из двух узлов: один кубический Безье с ручками в точки

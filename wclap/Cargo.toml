@@ -1,0 +1,24 @@
+# The plugin for WebAssembly. circuit-forge puts in the folders and patches (docs/nih-plug.md there). The versions
+# are those of the original's Cargo.lock.
+[package]
+name = "vst_midi_curves"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+homepage = "https://github.com/ScherbakovAl/vst_midi_curves"
+
+[lib]
+path = "@PORT@/src/lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+nih_plug = { path = "@CRATES@/nih_plug", default-features = false }
+nih_plug_egui = { package = "wclap_nih_egui", path = "@CRATES@/wclap_nih_plug_egui" }
+wclap_nih = { path = "@CRATES@/wclap_nih" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"

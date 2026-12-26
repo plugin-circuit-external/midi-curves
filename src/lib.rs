@@ -10,24 +10,49 @@
 //! главный поток хоста сохраняет/загружает `#[persist]`-состояние.
 
 pub mod curve;
+#[cfg(not(target_os = "wasi"))]
 pub mod editor;
+#[cfg(not(target_os = "wasi"))]
 pub mod library;
+#[cfg(not(target_family = "wasm"))]
 pub mod settings;
 pub mod velocity;
 
+// WebCLAP, see wclap/NOTES.md
+#[cfg(target_family = "wasm")]
+#[path = "../wclap/src/messages.rs"]
+mod messages;
+#[cfg(target_os = "wasi")]
+#[path = "../wclap/src/module.rs"]
+mod module;
+#[cfg(target_os = "emscripten")]
+#[path = "../wclap/src/page.rs"]
+mod page;
+
 /// egui той же версии, что у nih_plug_egui (её же использует standalone).
+#[cfg(not(target_os = "wasi"))]
 pub use nih_plug_egui::egui;
 
+#[cfg(not(target_family = "wasm"))]
 use std::num::NonZeroU32;
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, RwLock, RwLockReadGuard};
+use std::sync::atomic::AtomicU8;
+#[cfg(not(target_os = "wasi"))]
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, RwLock};
+#[cfg(not(target_os = "wasi"))]
+use std::sync::RwLockReadGuard;
+#[cfg(not(target_os = "wasi"))]
 use std::time::{Duration, Instant};
 
 use nih_plug::prelude::*;
-use nih_plug_egui::{create_egui_editor, EguiState};
+#[cfg(not(target_os = "wasi"))]
+use nih_plug_egui::create_egui_editor;
+use nih_plug_egui::EguiState;
 
 use crate::curve::{CurveBank, CurveSet, Slot};
+#[cfg(not(target_os = "wasi"))]
 use crate::editor::CurvesUi;
+#[cfg(not(target_os = "wasi"))]
 use crate::library::Library;
 use crate::velocity::{decode, map_note, Prefix, CC_HIRES_VELOCITY};
 
@@ -73,12 +98,14 @@ impl Default for MidiCurvesPlugin {
     }
 }
 
+#[cfg(not(target_os = "wasi"))]
 /// Чтение кривых без паники на «отравленной» блокировке (`panic = "abort"`:
 /// паника уронила бы хост).
 fn read(l: &RwLock<CurveSet>) -> RwLockReadGuard<'_, CurveSet> {
     l.read().unwrap_or_else(|e| e.into_inner())
 }
 
+#[cfg(not(target_os = "wasi"))]
 fn slot_from(tab: u8) -> Slot {
     if tab == 1 {
         Slot::NoteOff
@@ -135,6 +162,7 @@ pub fn process_event(
     }
 }
 
+#[cfg(not(target_os = "wasi"))]
 /// Состояние окна плагина (живёт в `create_egui_editor`, пока жив плагин).
 struct GuiState {
     set: CurveSet,
@@ -149,8 +177,11 @@ struct GuiState {
 /// Первую секунду после открытия — каждый кадр (кадр, отрисованный до показа
 /// окна, терялся: чёрный экран в Reaper), потом — маркер ноты не чаще 30 Гц и
 /// контрольная перерисовка 4 Гц. Закрытое окно не стоит ничего.
+#[cfg(not(target_os = "wasi"))]
 const FRESH: Duration = Duration::from_secs(1);
+#[cfg(not(target_os = "wasi"))]
 const MARKER_PERIOD: Duration = Duration::from_millis(33);
+#[cfg(not(target_os = "wasi"))]
 const KEEPALIVE: Duration = Duration::from_millis(250);
 
 impl Plugin for MidiCurvesPlugin {
@@ -162,11 +193,14 @@ impl Plugin for MidiCurvesPlugin {
 
     // MIDI-only plugin with minimal stereo layout for Reaper compatibility
     // Reaper requires at least stereo input/output, even for MIDI-only plugins
+    #[cfg(not(target_family = "wasm"))]
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[AudioIOLayout {
         main_input_channels: NonZeroU32::new(2),
         main_output_channels: NonZeroU32::new(2),
         ..AudioIOLayout::const_default()
     }];
+    #[cfg(target_family = "wasm")]
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[];
 
     // MidiCCs required for hi-res MIDI support (CC#88 messages)
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
@@ -181,9 +215,17 @@ impl Plugin for MidiCurvesPlugin {
         self.params.clone()
     }
 
+    #[cfg(target_os = "wasi")]
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        module::create(self.params.clone(), self.bank.clone())
+    }
+
+    #[cfg(not(target_os = "wasi"))]
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
         let params = self.params.clone();
         let bank = self.bank.clone();
+        #[cfg(target_os = "emscripten")]
+        page::connect(bank.clone());
         let set = read(&params.curves).clone();
         let tab = slot_from(params.tab.load(Ordering::Relaxed));
         let now = Instant::now();
@@ -269,6 +311,7 @@ impl Plugin for MidiCurvesPlugin {
     }
 }
 
+#[cfg(not(target_family = "wasm"))]
 impl Vst3Plugin for MidiCurvesPlugin {
     // НЕ менять: по нему хост находит плагин в сохранённых проектах.
     const VST3_CLASS_ID: [u8; 16] = *b"MidiCurvesVST3!!";
@@ -286,6 +329,7 @@ impl ClapPlugin for MidiCurvesPlugin {
 // Единственное предупреждение сборки — «trailing semicolon in macro» из
 // макроса vst3_com внутри nih_export_vst3! (nih-plug 28b149e); allow его не
 // гасит (future-incompat lint из чужого макроса).
+#[cfg(not(target_family = "wasm"))]
 nih_export_vst3!(MidiCurvesPlugin);
 nih_export_clap!(MidiCurvesPlugin);
 

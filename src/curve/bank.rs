@@ -172,6 +172,22 @@ impl CurveBank {
         self.last_x(slot).map(|_| self.last_note[slot.idx()].load(Ordering::Relaxed))
     }
 
+    /// The last notes and the count, for an editor in another program (WebCLAP).
+    #[cfg(target_family = "wasm")]
+    pub(crate) fn played(&self) -> (u64, [(u8, u32); 2]) {
+        let last = |i: usize| (self.last_note[i].load(Ordering::Relaxed), self.last_x[i].load(Ordering::Relaxed));
+        (self.notes(), [last(0), last(1)])
+    }
+
+    #[cfg(target_os = "emscripten")]
+    pub(crate) fn set_played(&self, (notes, last): (u64, [(u8, u32); 2])) {
+        for (i, (note, x)) in last.into_iter().enumerate() {
+            self.last_note[i].store(note & 0x7F, Ordering::Relaxed);
+            self.last_x[i].store(x, Ordering::Relaxed);
+        }
+        self.notes.store(notes, Ordering::Relaxed);
+    }
+
     /// Сколько нот обработано (для перерисовки маркера и счётчика в GUI).
     pub fn notes(&self) -> u64 {
         self.notes.load(Ordering::Relaxed)

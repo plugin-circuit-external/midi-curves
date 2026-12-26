@@ -1,0 +1,47 @@
+title = "MIDI Curves"
+description = "Velocity curves for notes on and off that morph across the keyboard, with 7 or 14 bits"
+authors = ["Scherbakov Alexey"]
+license = "MIT"
+homepage = "https://github.com/ScherbakovAl/vst_midi_curves"
+version = "0.2.0"
+state_only = true # the plugin has no parameters, natively neither
+
+[upstream]
+repository = "https://github.com/ScherbakovAl/vst_midi_curves"
+commit = "bea578a1690181c07b2495875409b6d3608b14d2"
+changes = "Built for WebAssembly, with the editor as a separate web module and without the audio ports, which only passed the sound on."
+
+# egui's fonts, unmodified. The licences are those in its crate epaint_default_fonts
+[[component]]
+name = "Ubuntu Light"
+kind = "font"
+license = "Ubuntu-font-1.0"
+url = "https://design.ubuntu.com/font"
+copyright = ["Copyright 2011 Canonical Ltd."]
+files = ["Ubuntu-Light.ttf"]
+notice = ["wclap/licenses/UFL.txt"]
+
+[[component]]
+name = "Hack"
+kind = "font"
+license = "MIT AND Bitstream-Vera"
+url = "https://sourcefoundry.org/hack/"
+files = ["Hack-Regular.ttf"]
+notice = ["wclap/licenses/Hack-Regular.txt"]
+
+[[component]]
+name = "Noto Emoji"
+kind = "font"
+license = "OFL-1.1"
+url = "https://fonts.google.com/noto/specimen/Noto+Emoji"
+copyright = ["Copyright 2013 Google Inc. All Rights Reserved."]
+files = ["NotoEmoji-Regular.ttf"]
+notice = ["wclap/licenses/OFL.txt"]
+
+[[component]]
+name = "emoji-icon-font"
+kind = "font"
+license = "MIT"
+url = "https://github.com/jslegers/emoji-icon-font"
+files = ["emoji-icon-font.ttf"]
+notice = ["wclap/licenses/emoji-icon-font-mit-license.txt"]
